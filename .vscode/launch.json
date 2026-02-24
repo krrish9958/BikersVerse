@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Biker App (Supabase)",
+            "request": "launch",
+            "type": "dart",
+            "program": "${workspaceFolder}/flutter_application_1/lib/main.dart",
+            "cwd": "${workspaceFolder}/flutter_application_1",
+            "toolArgs": [
+                "--dart-define-from-file",
+                "env/supabase.dev.json"
+            ]
+        },
+        {
+            "name": "Biker App (Mock - no Supabase)",
+            "request": "launch",
+            "type": "dart",
+            "program": "${workspaceFolder}/flutter_application_1/lib/main.dart",
+            "cwd": "${workspaceFolder}/flutter_application_1"
+        }
+    ]
+}
