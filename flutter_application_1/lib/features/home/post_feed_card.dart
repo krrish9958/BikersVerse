@@ -14,6 +14,7 @@ class PostFeedCardState extends State<PostFeedCard> {
   final _repo = const SupabaseFeedRepository();
   List<Map<String, dynamic>> _posts = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -22,12 +23,23 @@ class PostFeedCardState extends State<PostFeedCard> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final posts = await _repo.loadPosts();
-      if (mounted) setState(() => _posts = posts);
-    } catch (_) {
-      // keep empty list on error
+      if (mounted) {
+        setState(() {
+          _posts = posts;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('Feed load error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -45,10 +57,9 @@ class PostFeedCardState extends State<PostFeedCard> {
           const SectionHeader(title: 'Rider Feed'),
           const SizedBox(height: 12),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
+            const LoadingIndicator()
+          else if (_error != null)
+            ErrorRetryWidget(message: 'Feed Error: $_error', onRetry: _load)
           else if (_posts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -82,7 +93,7 @@ class _PostTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = post['profiles'] as Map<String, dynamic>?;
-    final username = (profile?['username'] as String?) ?? 'rider';
+    final username = (profile?['username'] as String?) ?? 'Rider';
     final content = post['content'] as String? ?? '';
     final imageUrl = post['image_url'] as String?;
     final createdAt = post['created_at'] as String? ?? '';
@@ -103,58 +114,120 @@ class _PostTile extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-        color: const Color(0xFFF7F4EE).withValues(alpha: 0.82),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+        color: Colors.white.withValues(alpha: 0.65),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PostAvatar(username: username, avatarUrl: profile?['avatar_url']),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            children: [
+              _PostAvatar(
+                username: username,
+                avatarUrl: profile?['avatar_url'],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       username,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
-                    const Spacer(),
                     Text(
-                      timeLabel,
+                      timeLabel.isEmpty ? 'Just now' : '$timeLabel ago',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 11,
-                        color: Colors.black38,
+                        color: Colors.black45,
                       ),
                     ),
                   ],
                 ),
-                if (content.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(content, style: Theme.of(context).textTheme.bodyMedium),
-                ],
-                if (imageUrl != null && imageUrl.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      imageUrl,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
+          if (content.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              content,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.4),
+            ),
+          ],
+          if (imageUrl != null && imageUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                imageUrl,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  height: 100,
+                  color: Colors.black12,
+                  child: const Center(child: Icon(Icons.broken_image_rounded)),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _SocialAction(
+                icon: Icons.favorite_border_rounded,
+                label: '12',
+                onTap: () {},
+              ),
+              const SizedBox(width: 16),
+              _SocialAction(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: '4',
+                onTap: () {},
+              ),
+              const Spacer(),
+              _SocialAction(icon: Icons.share_outlined, onTap: () {}),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SocialAction extends StatelessWidget {
+  const _SocialAction({required this.icon, this.label, required this.onTap});
+  final IconData icon;
+  final String? label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: Colors.black54),
+          if (label != null) ...[
+            const SizedBox(width: 4),
+            Text(
+              label!,
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ],
         ],
       ),
     );

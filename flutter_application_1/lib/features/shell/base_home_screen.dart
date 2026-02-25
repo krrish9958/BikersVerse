@@ -34,15 +34,22 @@ class _BaseHomeScreenState extends State<BaseHomeScreen> {
                   TopBar(title: _tabTitles[_currentTab]),
                   const SizedBox(height: 20),
                   Expanded(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      child: _TabContent(
-                        key: ValueKey(_currentTab),
-                        tabIndex: _currentTab,
-                        contentBottomPadding: contentBottomPadding,
-                      ),
+                    child: IndexedStack(
+                      index: _currentTab,
+                      children: [
+                        HomeTabContent(
+                          contentBottomPadding: contentBottomPadding,
+                        ),
+                        GroupsTabContent(
+                          contentBottomPadding: contentBottomPadding,
+                        ),
+                        RidesTabContent(
+                          contentBottomPadding: contentBottomPadding,
+                        ),
+                        ProfileTabContent(
+                          contentBottomPadding: contentBottomPadding,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -63,30 +70,5 @@ class _BaseHomeScreenState extends State<BaseHomeScreen> {
         ],
       ),
     );
-  }
-}
-
-class _TabContent extends StatelessWidget {
-  const _TabContent({
-    super.key,
-    required this.tabIndex,
-    required this.contentBottomPadding,
-  });
-
-  final int tabIndex;
-  final double contentBottomPadding;
-
-  @override
-  Widget build(BuildContext context) {
-    switch (tabIndex) {
-      case 1:
-        return GroupsTabContent(contentBottomPadding: contentBottomPadding);
-      case 2:
-        return RidesTabContent(contentBottomPadding: contentBottomPadding);
-      case 3:
-        return ProfileTabContent(contentBottomPadding: contentBottomPadding);
-      default:
-        return HomeTabContent(contentBottomPadding: contentBottomPadding);
-    }
   }
 }

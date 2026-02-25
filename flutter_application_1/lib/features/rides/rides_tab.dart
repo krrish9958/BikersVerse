@@ -19,10 +19,15 @@ class RidesTabContent extends StatefulWidget {
   State<RidesTabContent> createState() => _RidesTabContentState();
 }
 
-class _RidesTabContentState extends State<RidesTabContent> {
+class _RidesTabContentState extends State<RidesTabContent>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   final _supaRepo = const SupabaseRidesRepository();
   List<Map<String, dynamic>> _rides = [];
   bool _loading = true;
+  String? _error;
   // track which ride ids the user has joined
   final Set<String> _joinedIds = {};
 
@@ -33,14 +38,23 @@ class _RidesTabContentState extends State<RidesTabContent> {
   }
 
   Future<void> _loadRides() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final rides = await _supaRepo.loadRides();
       if (mounted) {
-        setState(() => _rides = rides);
+        setState(() {
+          _rides = rides;
+          _error = null;
+        });
       }
-    } catch (_) {
-      // show empty state on error
+    } catch (e) {
+      debugPrint('Rides load error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -73,6 +87,7 @@ class _RidesTabContentState extends State<RidesTabContent> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return SingleChildScrollView(
       child: Padding(
         padding: EdgeInsets.only(bottom: widget.contentBottomPadding),
@@ -85,8 +100,10 @@ class _RidesTabContentState extends State<RidesTabContent> {
                   ? _SupabaseRidesSection(
                       rides: _rides,
                       loading: _loading,
+                      error: _error,
                       joinedIds: _joinedIds,
                       onJoin: _joinRide,
+                      onRetry: _loadRides,
                     )
                   : _MockRidesSection(repository: widget.mockRepository),
             ),
@@ -141,14 +158,18 @@ class _SupabaseRidesSection extends StatelessWidget {
   const _SupabaseRidesSection({
     required this.rides,
     required this.loading,
+    required this.error,
     required this.joinedIds,
     required this.onJoin,
+    required this.onRetry,
   });
 
   final List<Map<String, dynamic>> rides;
   final bool loading;
+  final String? error;
   final Set<String> joinedIds;
   final void Function(String rideId) onJoin;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -158,12 +179,9 @@ class _SupabaseRidesSection extends StatelessWidget {
         const SectionHeader(title: 'Upcoming Rides'),
         const SizedBox(height: 12),
         if (loading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          )
+          const LoadingIndicator()
+        else if (error != null)
+          ErrorRetryWidget(message: 'Rides Error: $error', onRetry: onRetry)
         else if (rides.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),

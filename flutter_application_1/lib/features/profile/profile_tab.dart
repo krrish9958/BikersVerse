@@ -9,7 +9,7 @@ import 'package:flutter_application_1/shared/widgets/app_widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class ProfileTabContent extends StatelessWidget {
+class ProfileTabContent extends StatefulWidget {
   const ProfileTabContent({
     super.key,
     required this.contentBottomPadding,
@@ -20,19 +20,33 @@ class ProfileTabContent extends StatelessWidget {
   final ProfileRepository repository;
 
   @override
+  State<ProfileTabContent> createState() => _ProfileTabContentState();
+}
+
+class _ProfileTabContentState extends State<ProfileTabContent>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     return SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.only(bottom: contentBottomPadding),
+        padding: EdgeInsets.only(bottom: widget.contentBottomPadding),
         child: Column(
           children: [
             SupabaseBootstrap.isConfigured
                 ? const _SupabaseProfileCard()
-                : GlassCard(child: _MockProfileDisplay(repository: repository)),
+                : GlassCard(
+                    child: _MockProfileDisplay(repository: widget.repository),
+                  ),
             const SizedBox(height: 18),
             SupabaseBootstrap.isConfigured
                 ? const _SupabaseGarageCard()
-                : GlassCard(child: _MockGarageCard(repository: repository)),
+                : GlassCard(
+                    child: _MockGarageCard(repository: widget.repository),
+                  ),
           ],
         ),
       ),
@@ -53,13 +67,16 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
   final _usernameController = TextEditingController();
   final _cityController = TextEditingController();
   final _styleController = TextEditingController();
+  final _bioController = TextEditingController();
 
   bool _loading = true;
   bool _saving = false;
   bool _editing = false;
+  String? _error;
   String _displayUsername = '';
   String _displayCity = '';
   String _displayStyle = '';
+  String _displayBio = '';
   String? _avatarUrl;
 
   // Stats
@@ -80,43 +97,50 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
     _usernameController.dispose();
     _cityController.dispose();
     _styleController.dispose();
+    _bioController.dispose();
     super.dispose();
   }
 
   Future<void> _loadProfile() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        setState(() => _error = 'No user logged in');
+        return;
+      }
 
       final profileFuture = client
           .from('profiles')
           .select()
           .eq('id', user.id)
           .maybeSingle()
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final ridesFuture = client
           .from('rides')
           .select('id')
           .eq('creator_id', user.id)
           .count(CountOption.exact)
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final groupsFuture = client
           .from('group_members')
           .select('group_id')
           .eq('user_id', user.id)
           .count(CountOption.exact)
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final postsFuture = client
           .from('posts')
           .select('id')
           .eq('user_id', user.id)
           .count(CountOption.exact)
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final results = await Future.wait([
         profileFuture,
@@ -131,24 +155,32 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
           (user.email?.split('@').first ?? 'rider');
       final city = (data?['city'] as String?) ?? '';
       final style = (data?['riding_style'] as String?) ?? '';
+      final bio = (data?['bio'] as String?) ?? '';
       final avatarUrl = data?['avatar_url'] as String?;
 
       _usernameController.text = username;
       _cityController.text = city;
       _styleController.text = style;
+      _bioController.text = bio;
 
       if (mounted) {
         setState(() {
           _displayUsername = username;
           _displayCity = city;
           _displayStyle = style;
+          _displayBio = bio;
           _avatarUrl = avatarUrl;
           _ridesCount = (results[1] as PostgrestResponse).count;
           _groupsCount = (results[2] as PostgrestResponse).count;
           _postsCount = (results[3] as PostgrestResponse).count;
+          _error = null;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Profile load error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -246,14 +278,16 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
             'username': _usernameController.text.trim(),
             'city': _cityController.text.trim(),
             'riding_style': _styleController.text.trim(),
+            'bio': _bioController.text.trim(),
           }, onConflict: 'id')
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       if (mounted) {
         setState(() {
           _displayUsername = _usernameController.text.trim();
           _displayCity = _cityController.text.trim();
           _displayStyle = _styleController.text.trim();
+          _displayBio = _bioController.text.trim();
           _editing = false;
         });
         ScaffoldMessenger.of(
@@ -276,10 +310,14 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
+      return const GlassCard(child: LoadingIndicator());
+    }
+
+    if (_error != null) {
       return GlassCard(
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: ErrorRetryWidget(
+          message: 'Profile Error: $_error',
+          onRetry: _loadProfile,
         ),
       );
     }
@@ -376,6 +414,38 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
               ),
             ],
           ),
+          if (!_editing && _displayBio.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1F1F1F).withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.format_quote_rounded,
+                    color: Colors.black26,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _displayBio,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontStyle: FontStyle.italic,
+                        height: 1.4,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (!_editing) ...[
             const SizedBox(height: 14),
             Row(
@@ -414,6 +484,13 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
                           'Riding Style',
                           hint: 'Touring, Sports, Off-road...',
                         ),
+                        const SizedBox(height: 10),
+                        _field(
+                          _bioController,
+                          'Bio',
+                          hint: 'Tell your story...',
+                          maxLines: 3,
+                        ),
                         const SizedBox(height: 14),
                         SizedBox(
                           width: double.infinity,
@@ -450,9 +527,15 @@ class _SupabaseProfileCardState extends State<_SupabaseProfileCard> {
     );
   }
 
-  Widget _field(TextEditingController ctrl, String label, {String? hint}) {
+  Widget _field(
+    TextEditingController ctrl,
+    String label, {
+    String? hint,
+    int maxLines = 1,
+  }) {
     return TextField(
       controller: ctrl,
+      maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -522,6 +605,7 @@ class _SupabaseGarageCardState extends State<_SupabaseGarageCard> {
   final _repo = const SupabaseGarageRepository();
   List<Map<String, dynamic>> _bikes = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -530,13 +614,23 @@ class _SupabaseGarageCardState extends State<_SupabaseGarageCard> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final bikes = await _repo.loadBikes();
       if (mounted) {
-        setState(() => _bikes = bikes);
+        setState(() {
+          _bikes = bikes;
+          _error = null;
+        });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Garage load error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -557,12 +651,9 @@ class _SupabaseGarageCardState extends State<_SupabaseGarageCard> {
           ),
           const SizedBox(height: 12),
           if (_loading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
+            const LoadingIndicator()
+          else if (_error != null)
+            ErrorRetryWidget(message: 'Garage Error: $_error', onRetry: _load)
           else if (_bikes.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

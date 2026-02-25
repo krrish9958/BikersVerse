@@ -244,51 +244,60 @@ class SectionHeader extends StatelessWidget {
 }
 
 class CommunityTile extends StatelessWidget {
-  const CommunityTile({super.key, required this.name, required this.members});
+  const CommunityTile({
+    super.key,
+    required this.name,
+    required this.members,
+    this.onTap,
+  });
 
   final String name;
   final String members;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-        color: const Color(0xFFF7F4EE).withValues(alpha: 0.82),
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 17,
-            backgroundColor: Color(0xFF1F1F1F),
-            child: Icon(
-              Icons.groups_rounded,
-              color: Color(0xFFF2EFE8),
-              size: 18,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
+          color: const Color(0xFFF7F4EE).withValues(alpha: 0.82),
+        ),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 17,
+              backgroundColor: Color(0xFF1F1F1F),
+              child: Icon(
+                Icons.groups_rounded,
+                color: Color(0xFFF2EFE8),
+                size: 18,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 2),
-                Text(
-                  members,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.black54,
-                    fontSize: 12,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    members,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.black54,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: Colors.black54),
-        ],
+            const Icon(Icons.chevron_right_rounded, color: Colors.black54),
+          ],
+        ),
       ),
     );
   }
@@ -315,11 +324,7 @@ class RideTile extends StatelessWidget {
           const CircleAvatar(
             radius: 16,
             backgroundColor: Color(0xFF1F1F1F),
-            child: Icon(
-              Icons.route_rounded,
-              color: Color(0xFFF2EFE8),
-              size: 16,
-            ),
+            child: Icon(Icons.two_wheeler, color: Color(0xFFF2EFE8), size: 16),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -424,6 +429,77 @@ class ChipButton extends StatelessWidget {
           const SizedBox(width: 8),
           Text(label, style: Theme.of(context).textTheme.bodyMedium),
         ],
+      ),
+    );
+  }
+}
+
+class LoadingIndicator extends StatelessWidget {
+  const LoadingIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+    );
+  }
+}
+
+class ErrorRetryWidget extends StatelessWidget {
+  const ErrorRetryWidget({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              color: Colors.redAccent,
+              size: 32,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message.contains('TimeoutException')
+                  ? 'Connection timed out. This could be due to a slow connection or Supabase waking up from sleep.'
+                  : message,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Colors.redAccent),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry Connection'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF1F1F1F),
+                    side: const BorderSide(color: Color(0xFF1F1F1F)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,7 +4,9 @@ import 'package:flutter_application_1/data/repositories/supabase_rides_repositor
 import 'package:flutter_application_1/shared/widgets/app_widgets.dart';
 
 class CreateRideScreen extends StatefulWidget {
-  const CreateRideScreen({super.key});
+  const CreateRideScreen({super.key, this.groupId});
+
+  final String? groupId;
 
   @override
   State<CreateRideScreen> createState() => _CreateRideScreenState();
@@ -82,8 +84,9 @@ class _CreateRideScreenState extends State<CreateRideScreen> {
         meetingPoint: meeting,
         dateTime: dateTime,
         maxRiders: maxRiders,
+        groupId: widget.groupId,
       );
-      if (mounted) Navigator.of(context).pop(true); // pop with success signal
+      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() => _error = 'Failed to create ride: $e');
     } finally {

@@ -9,11 +9,11 @@ class SupabaseFeedRepository {
     final data = await _client
         .from('posts')
         .select(
-          'id, content, image_url, created_at, user_id, profiles(username)',
+          'id, content, image_url, created_at, user_id, profiles(username, avatar_url)',
         )
         .order('created_at', ascending: false)
         .limit(40)
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 15));
     return List<Map<String, dynamic>>.from(data as List);
   }
 
@@ -26,6 +26,6 @@ class SupabaseFeedRepository {
           'content': content,
           if (imageUrl != null) 'image_url': imageUrl,
         })
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 15));
   }
 }

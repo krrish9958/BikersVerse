@@ -3,9 +3,10 @@ import 'package:flutter_application_1/app/supabase_bootstrap.dart';
 import 'package:flutter_application_1/data/repositories/mock_repositories.dart';
 import 'package:flutter_application_1/data/repositories/supabase_groups_repository.dart';
 import 'package:flutter_application_1/features/groups/create_group_sheet.dart';
+import 'package:flutter_application_1/features/groups/group_details_screen.dart';
 import 'package:flutter_application_1/shared/widgets/app_widgets.dart';
 
-class GroupsTabContent extends StatelessWidget {
+class GroupsTabContent extends StatefulWidget {
   const GroupsTabContent({
     super.key,
     required this.contentBottomPadding,
@@ -16,21 +17,33 @@ class GroupsTabContent extends StatelessWidget {
   final GroupsRepository repository;
 
   @override
+  State<GroupsTabContent> createState() => _GroupsTabContentState();
+}
+
+class _GroupsTabContentState extends State<GroupsTabContent>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     return SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.only(bottom: contentBottomPadding),
+        padding: EdgeInsets.only(bottom: widget.contentBottomPadding),
         child: Column(
           children: [
             SupabaseBootstrap.isConfigured
                 ? const _SupabaseGroupsHighlights()
                 : GlassCard(
-                    child: GroupsHighlightsCard(repository: repository),
+                    child: GroupsHighlightsCard(repository: widget.repository),
                   ),
             const SizedBox(height: 18),
             SupabaseBootstrap.isConfigured
                 ? const _SupabaseGroupsList()
-                : GlassCard(child: GroupsListCard(repository: repository)),
+                : GlassCard(
+                    child: GroupsListCard(repository: widget.repository),
+                  ),
           ],
         ),
       ),
@@ -76,6 +89,7 @@ class _SupabaseGroupsListState extends State<_SupabaseGroupsList> {
   final _repo = const SupabaseGroupsRepository();
   List<Map<String, dynamic>> _groups = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -84,12 +98,26 @@ class _SupabaseGroupsListState extends State<_SupabaseGroupsList> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final groups = await _repo.loadGroups();
-      if (mounted) setState(() => _groups = groups);
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('Groups load error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -104,10 +132,9 @@ class _SupabaseGroupsListState extends State<_SupabaseGroupsList> {
           ),
           const SizedBox(height: 12),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
+            const LoadingIndicator()
+          else if (_error != null)
+            ErrorRetryWidget(message: 'Groups Error: $_error', onRetry: _load)
           else if (_groups.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -132,6 +159,16 @@ class _SupabaseGroupsListState extends State<_SupabaseGroupsList> {
                 child: CommunityTile(
                   name: group['name'] as String,
                   members: meta,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => GroupDetailsScreen(group: group),
+                      ),
+                    ).then(
+                      (_) => _load(),
+                    ); // Refresh on return in case of deletion
+                  },
                 ),
               );
             }),
